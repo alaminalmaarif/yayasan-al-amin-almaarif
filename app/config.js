@@ -4,6 +4,7 @@ const APP_CONFIG = Object.freeze({
   archiveUrl: 'arsip/index.html',
   uploadActivityUrl: 'upload.html',
   uploadAchievementUrl: 'upload-prestasi.html',
+  socialDataUrl: 'data/social.json',
   supabaseUrl: 'https://gtqvuymhtdfpnvlyzdun.supabase.co',
   supabasePublishableKey: 'sb_publishable_ZC_m5cCrpNuLWsWz4G3v4Q_fvzI5Dta',
   paymentFunction: 'create-payment',

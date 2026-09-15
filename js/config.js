@@ -31,11 +31,11 @@ const CONFIG = Object.freeze({
     achievementTag: "yayasan-prestasi",
     uploadPreset: "yayasan_gallery",
     achievementUploadPreset: "yayasan_prestasi",
-    pageSize: 12
+    pageSize: 6
   }),
 
   youtube: Object.freeze({
-    channelUrl: "https://www.youtube.com/@ypialaminalmaarif",
+    channelUrl: "https://www.youtube.com/@yayasanalaminalmaarif",
     channelId: "UC5ailsw8uuQsQhJ7zvy68oQ",
     apiKey: "AIzaSyDeWLR64BnvmycnvkQPDaTVoJTDklNTq4A",
     pageSize: 4

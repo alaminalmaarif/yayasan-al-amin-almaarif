@@ -6,7 +6,7 @@
 
   // Simpan setiap menu pada browser history agar tombol Back Android kembali
   // ke Beranda, bukan langsung keluar dari aplikasi.
-  const viewIds = new Set(['home', 'upload', 'payment', 'register', 'feedback', 'notifications']);
+  const viewIds = new Set(['home', 'upload', 'payment', 'register', 'feedback', 'social', 'notifications']);
 
   function viewFromUrl() {
     const id = window.location.hash.replace('#', '');
@@ -37,6 +37,73 @@
   $('openWebsite')?.addEventListener('click', () => location.href = APP_CONFIG.siteUrl);
   $('openDashboard')?.addEventListener('click', () => location.href = APP_CONFIG.dashboardUrl);
   $('openArchive')?.addEventListener('click', () => location.href = APP_CONFIG.archiveUrl);
+
+  // ============================================================
+  // SOSIAL MEDIA
+  // Data diambil dari data/social.json agar URL dapat dikelola
+  // tanpa mengubah kode aplikasi.
+  // ============================================================
+  const socialLinks = $('socialLinks');
+
+  function socialIconClass(name) {
+    const normalized = String(name || '').toLowerCase();
+    if (normalized.includes('youtube')) return 'fa-brands fa-youtube';
+    if (normalized.includes('facebook')) return 'fa-brands fa-facebook';
+    if (normalized.includes('instagram')) return 'fa-brands fa-instagram';
+    if (normalized.includes('tiktok')) return 'fa-brands fa-tiktok';
+    if (normalized === 'x' || normalized.includes('twitter')) return 'fa-brands fa-x-twitter';
+    if (normalized.includes('maps') || normalized.includes('lokasi')) return 'fa-solid fa-location-dot';
+    return 'fa-solid fa-link';
+  }
+
+  function createSocialLink(item) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'social-link';
+    button.setAttribute('aria-label', `Buka ${item.nama || 'media sosial'}`);
+
+    const icon = document.createElement('i');
+    icon.className = socialIconClass(item.nama);
+    icon.setAttribute('aria-hidden', 'true');
+
+    const name = document.createElement('span');
+    name.textContent = item.nama || 'Media Sosial';
+
+    button.append(icon, name);
+    button.addEventListener('click', () => {
+      if (item.url) window.location.href = item.url;
+    });
+    return button;
+  }
+
+  async function loadSocialMedia() {
+    if (!socialLinks) return;
+
+    try {
+      const response = await fetch(APP_CONFIG.socialDataUrl, { cache: 'no-store' });
+      if (!response.ok) throw new Error('Data media sosial tidak dapat dimuat.');
+
+      const data = await response.json();
+      const entries = Object.values(data.mediaSosial || {})
+        .filter(item => item && item.aktif && item.url);
+
+      const map = data.googleMaps || {};
+      if (map.url) {
+        entries.push({ nama: 'Maps', url: map.url, aktif: true });
+      }
+
+      if (!entries.length) {
+        socialLinks.innerHTML = '<p class="small">Media sosial belum tersedia.</p>';
+        return;
+      }
+
+      socialLinks.replaceChildren(...entries.map(createSocialLink));
+    } catch (error) {
+      socialLinks.innerHTML = `<p class="small">${esc(error.message || 'Media sosial belum tersedia.')}</p>`;
+    }
+  }
+
+  loadSocialMedia();
 
   // Notifikasi: unit dipilih sekali per perangkat.
   const notificationTopics = Object.freeze({

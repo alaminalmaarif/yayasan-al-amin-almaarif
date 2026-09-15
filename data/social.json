@@ -3,7 +3,6 @@
     "title": "Yayasan Pendidikan Islam Al-Amin Al-Ma'arif",
     "description": "Website resmi Yayasan Pendidikan Islam Al-Amin Al-Ma'arif yang menaungi RA Al-Amin, TPQ Al-Amin, MDT Al-Amin, Pesantren Salafiyah Khusus Putri Al-Amin, dan Majelis Taklim Al-Hasanah."
   },
-
   "kontak": {
     "alamat": "Kp. Lebakwangi RT. 003 RW. 002, Desa. Parung, Kecamatan. Parung, Kabupaten. Bogor, Provinsi. Jawa Barat, 16330",
     "email": "alaminalmaarif@gmail.com",
@@ -14,43 +13,37 @@
       "pesan": "Assalamu'alaikum, saya ingin mendapatkan informasi mengenai Yayasan Pendidikan Islam Al-Amin Al-Ma'arif."
     }
   },
-
   "googleMaps": {
-    "embed": "https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d27475.389631134898!2d106.7338467054234!3d-6.433757259921051!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e69e9f7ed4aff83%3A0xfd2c62845e8ac94f!2sRA.%20Al-Amin!5e0!3m2!1sid!2sid!4v1785579916097!5m2!1sid!2sid"
+    "embed": "https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d27475.389631134898!2d106.7338467054234!3d-6.433757259921051!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e69e9f7ed4aff83%3A0xfd2c62845e8ac94f!2sRA.%20Al-Amin!5e0!3m2!1sid!2sid!4v1785579916097!5m2!1sid!2sid",
+    "url": "https://www.google.com/maps?cid=18243064511232395599"
   },
-
   "mediaSosial": {
     "youtube": {
       "nama": "YouTube",
       "url": "https://www.youtube.com/@yayasanalaminalmaarif",
       "aktif": true
     },
-
     "facebook": {
       "nama": "Facebook",
       "url": "https://www.facebook.com/yayasanalaminalmaarif",
       "aktif": true
     },
-
     "instagram": {
       "nama": "Instagram",
       "url": "https://www.instagram.com/yayasanalaminalmaarif",
       "aktif": true
     },
-
     "tiktok": {
       "nama": "TikTok",
       "url": "https://www.tiktok.com/@yayasanalaminalmaarif",
       "aktif": true
     },
-
     "x": {
       "nama": "X",
       "url": "https://x.com/al_amin59706",
       "aktif": true
     }
   },
-
   "copyright": {
     "text": "© 2026 Yayasan Pendidikan Islam Al-Amin Al-Ma'arif. All Rights Reserved."
   }
