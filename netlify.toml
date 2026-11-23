@@ -1,0 +1,11 @@
+[build]
+  # Publish the repository root so the existing app, dashboard, and every
+  # feature folder (including administrasi-guru) are deployed together.
+  publish = "."
+
+[[headers]]
+  for = "/administrasi-guru/*"
+  [headers.values]
+    # The module is edited directly as static files; avoid serving an old
+    # JavaScript bundle after a Netlify deployment.
+    Cache-Control = "public, max-age=0, must-revalidate"
