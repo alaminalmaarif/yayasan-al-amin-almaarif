@@ -12,8 +12,7 @@ const SHEETS = {
   pesantren: "1-pwaZoeXSj43A6no5QfqTeNtklUyaWnJERE3m8IgkUg",
   mts: "1zaHl-q6VKC23eYxKnNQtcF6kS0yCjVGVORIXlLoFvEM",
   ma: "1kTHrX_paJkTxy3re94qLInSAN8O32bpAQ3jeLmlqhOI",
-  // KB spreadsheet ID is intentionally blank until the correct link is supplied.
-  kb: ""
+  kb: "1kvvaMd6i8CA4wXSps5hWz_Wjaj9UbH73ohLFkHZJekM"
 };
 
 const MAX_ROWS_PER_UNIT = 5000;
