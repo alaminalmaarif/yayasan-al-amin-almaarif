@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AI Agent RA Al-Amin</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #f4f6f8; color: #17202a;
+      font: 16px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .wrap { max-width: 820px; margin: auto; padding: 16px; }
+    .card {
+      background: #fff; border: 1px solid #dce2e8; border-radius: 14px;
+      padding: 14px; margin: 12px 0;
+    }
+    .small { color: #5b6570; font-size: 13px; line-height: 1.5; }
+    .msgs { min-height: 42vh; max-height: 60vh; overflow-y: auto; }
+    .msg {
+      padding: 12px; border-radius: 12px; margin: 8px 0;
+      white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5;
+    }
+    .user { background: #e5f1ff; margin-left: 10%; }
+    .bot { background: #f0f2f4; margin-right: 7%; }
+    textarea {
+      width: 100%; min-height: 90px; resize: vertical; padding: 12px;
+      border-radius: 10px; border: 1px solid #aab4bf; font: inherit;
+    }
+    button {
+      padding: 12px 16px; border: 0; border-radius: 10px;
+      background: #135e42; color: white; font-weight: 600;
+      margin: 8px 5px 0 0; cursor: pointer;
+    }
+    button.secondary { background: #687785; }
+    button.danger { background: #9b2c2c; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    #status { margin-top: 8px; }
+    #approval pre {
+      white-space: pre-wrap; overflow-wrap: anywhere; font: 14px system-ui;
+      background: #f7f8fa; padding: 10px; border-radius: 8px;
+    }
+    .warning {
+      background: #fff8e5; border: 1px solid #f0d58a; border-radius: 10px;
+      padding: 10px; margin: 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h2>AI Agent RA Al-Amin</h2>
+    <p class="small">
+      Asisten aplikasi internal. Data dan tindakan mengikuti hak akses akun.
+      Tindakan tulis/transaksi harus ditinjau dan disetujui sebelum dijalankan.
+    </p>
+
+    <section class="card warning small">
+      Jangan masukkan password, API key, PIN siswa, atau informasi rahasia ke percakapan.
+      Agent tidak boleh menyatakan transaksi berhasil sebelum backend mengonfirmasi hasilnya.
+    </section>
+
+    <section class="card msgs" id="msgs" aria-live="polite">
+      <div class="msg bot">
+        Assalamu'alaikum. Saya siap membantu.<br><br>
+        Contoh:<br>
+        • Siapa saja yang menunggak SPP?<br>
+        • Tampilkan pengeluaran bulan ini.<br>
+        • Siapkan pencatatan tabungan wajib Ahmad 50 ribu.
+      </div>
+    </section>
+
+    <section class="card">
+      <label for="prompt"><strong>Perintah Anda</strong></label>
+      <textarea id="prompt" rows="3" placeholder="Tulis perintah sehari-hari…"></textarea>
+      <button id="send" type="button">Kirim</button>
+      <button id="clear" type="button" class="secondary">Bersihkan chat</button>
+      <div id="status" class="small"></div>
+    </section>
+
+    <section id="approval" class="card" hidden>
+      <h3>Periksa dan setujui tindakan</h3>
+      <p class="small">
+        Periksa detail di bawah. Tombol persetujuan hanya menjalankan intent yang
+        disiapkan backend. Jangan menyetujui jika siswa, nominal, atau jenis transaksi salah.
+      </p>
+      <pre id="summary"></pre>
+      <button id="approve" type="button">Setujui &amp; jalankan</button>
+      <button id="cancel" type="button" class="secondary">Batal</button>
+    </section>
+  </main>
+
+  <!-- File config.js yang digunakan oleh aplikasi yang sudah ada -->
+  <script src="./config.js"></script>
+  <script>
+    "use strict";
+
+    /*
+      Konfigurasi mengikuti config.js aplikasi RA Al-Amin:
+      const SUPABASE_URL = "...";
+      const SUPABASE_KEY = "...";
+
+      Jangan letakkan OpenRouter API key atau Supabase service-role key di file frontend.
+    */
+    const supabaseUrl = SUPABASE_URL;
+    const supabaseKey = SUPABASE_KEY;
+
+    const EDGE_FUNCTION_URL = supabaseUrl.replace(/\/+$/, "") + "/functions/v1/ra-ai-agent";
+
+    const state = {
+      history: [],
+      pendingIntentId: null,
+      sending: false,
+      confirming: false
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function getAccessToken() {
+      try {
+        const raw = localStorage.getItem("supabase_session");
+        if (!raw) return "";
+        const session = JSON.parse(raw);
+
+        // Bentuk sesuai login.html saat ini: respons Auth disimpan sebagai JSON utuh.
+        return session.access_token ||
+          session.currentSession?.access_token ||
+          session.session?.access_token ||
+          "";
+      } catch (error) {
+        console.error("Gagal membaca sesi Supabase:", error);
+        return "";
+      }
+    }
+
+    function appendMessage(text, role = "bot") {
+      const node = document.createElement("div");
+      node.className = "msg " + (role === "user" ? "user" : "bot");
+      // textContent mencegah respons model ditafsirkan sebagai HTML/script.
+      node.textContent = String(text ?? "");
+      el("msgs").appendChild(node);
+      el("msgs").scrollTop = el("msgs").scrollHeight;
+    }
+
+    function setStatus(text) {
+      el("status").textContent = text || "";
+    }
+
+    function setBusy(busy) {
+      state.sending = busy;
+      el("send").disabled = busy;
+      el("prompt").disabled = busy;
+    }
+
+    async function callAgent(body) {
+      if (!supabaseUrl || !supabaseKey) {
+        throw new Error("Konfigurasi Supabase tidak ditemukan. Periksa dashboard/config.js.");
+      }
+
+      const accessToken = getAccessToken();
+      if (!accessToken) {
+        throw new Error("Sesi login admin tidak ditemukan atau sudah berakhir. Login ulang melalui aplikasi.");
+      }
+
+      const response = await fetch(EDGE_FUNCTION_URL, {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + accessToken,
+          "apikey": supabaseKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+      });
+
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        throw new Error("Backend mengirim respons yang bukan JSON (HTTP " + response.status + ").");
+      }
+
+      if (!response.ok) {
+        const message = data?.error || data?.message || "Permintaan gagal (HTTP " + response.status + ").";
+        throw new Error(message);
+      }
+
+      if (!data || typeof data !== "object") {
+        throw new Error("Respons backend tidak valid.");
+      }
+
+      return data;
+    }
+
+    function showApproval(intentId, summary) {
+      if (!intentId || !summary) return;
+
+      state.pendingIntentId = String(intentId);
+      el("summary").textContent = typeof summary === "string"
+        ? summary
+        : JSON.stringify(summary, null, 2);
+      el("approval").hidden = false;
+      el("approval").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function hideApproval() {
+      state.pendingIntentId = null;
+      el("approval").hidden = true;
+      el("summary").textContent = "";
+    }
+
+    async function sendMessage() {
+      const message = el("prompt").value.trim();
+      if (!message || state.sending) return;
+
+      el("prompt").value = "";
+      appendMessage(message, "user");
+      setBusy(true);
+      setStatus("AI sedang memproses…");
+
+      try {
+        const data = await callAgent({
+          mode: "chat",
+          message,
+          history: state.history
+        });
+
+        const reply = data.reply || data.message || "Backend tidak memberikan teks respons.";
+        appendMessage(reply, "bot");
+
+        state.history.push(
+          { role: "user", content: message },
+          { role: "assistant", content: String(reply) }
+        );
+
+        // Hindari riwayat terlalu panjang pada frontend.
+        if (state.history.length > 20) {
+          state.history = state.history.slice(-20);
+        }
+
+        if (data.intent_id && data.summary) {
+          showApproval(data.intent_id, data.summary);
+        }
+      } catch (error) {
+        appendMessage("Permintaan gagal: " + error.message, "bot");
+        setStatus("Periksa login, koneksi, Edge Function, konfigurasi provider, dan kuota model.");
+        console.error(error);
+      } finally {
+        setBusy(false);
+        if (!el("status").textContent.startsWith("Periksa")) {
+          setStatus("");
+        }
+      }
+    }
+
+    async function confirmAction() {
+      if (!state.pendingIntentId || state.confirming) return;
+
+      state.confirming = true;
+      el("approve").disabled = true;
+      el("cancel").disabled = true;
+      setStatus("Mengirim persetujuan ke backend…");
+
+      try {
+        const data = await callAgent({
+          mode: "confirm",
+          intent_id: state.pendingIntentId
+        });
+
+        // Tampilkan hasil apa adanya. Frontend tidak mengasumsikan sukses
+        // hanya karena HTTP berhasil; backend harus mengirim status yang jelas.
+        const result = data.result ?? data;
+        appendMessage("Respons konfirmasi backend:\n" + JSON.stringify(result, null, 2), "bot");
+
+        if (data.success === true || data.status === "success" ||
+            result?.success === true || result?.status === "success") {
+          hideApproval();
+          setStatus("Backend melaporkan tindakan berhasil.");
+        } else {
+          setStatus("Backend belum mengonfirmasi status berhasil. Periksa hasil di atas sebelum mencoba ulang.");
+        }
+      } catch (error) {
+        appendMessage("Konfirmasi gagal atau belum terverifikasi: " + error.message, "bot");
+        setStatus("Jangan ulangi transaksi sebelum memeriksa statusnya di backend, untuk menghindari duplikasi.");
+        console.error(error);
+      } finally {
+        state.confirming = false;
+        el("approve").disabled = false;
+        el("cancel").disabled = false;
+      }
+    }
+
+    el("send").addEventListener("click", sendMessage);
+
+    el("prompt").addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+      }
+    });
+
+    el("approve").addEventListener("click", confirmAction);
+
+    el("cancel").addEventListener("click", () => {
+      hideApproval();
+      setStatus("Tindakan dibatalkan di halaman ini. Backend tetap harus menangani masa berlaku intent.");
+    });
+
+    el("clear").addEventListener("click", () => {
+      state.history = [];
+      el("msgs").replaceChildren();
+      appendMessage("Chat lokal dibersihkan. Silakan tulis perintah baru.");
+      hideApproval();
+      setStatus("");
+    });
+
+    // Pemeriksaan awal ringan; tidak mengirim token atau data ke provider.
+    if (!getAccessToken()) {
+      setStatus("Sesi login tidak ditemukan. Login melalui aplikasi terlebih dahulu.");
+    }
+  </script>
+</body>
+</html>
