@@ -49,7 +49,7 @@ Deno.serve(async(req:Request)=>{
   if(req.method!=="POST")return out({error:"POST only"},405);
   const origin=req.headers.get("origin");if(origin&&origin!==ORIGIN)return out({error:"Origin tidak diizinkan"},403);
   try{
-    const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+    const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();
     if(!token)return out({error:"Login admin diperlukan"},401);
     const url=Deno.env.get("SUPABASE_URL"), service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), anon=Deno.env.get("SUPABASE_ANON_KEY")||Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
     if(!url||!service||!anon)return out({error:"Secret Supabase backend belum lengkap"},500);
