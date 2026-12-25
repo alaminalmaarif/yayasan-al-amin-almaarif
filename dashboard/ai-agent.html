@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Agent — Dashboard Al-Amin</title>
+<style>
+:root{--green:#0b5d3b;--bg:#f5f7f6;--text:#17231d;--muted:#66736c;--line:#dce5df}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:900px;margin:auto;padding:20px}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+h1{font-size:25px;margin:10px 0}h2{font-size:19px;margin:0 0 12px}.muted{color:var(--muted);line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:6px}.field input,.field select,.field textarea{width:100%;padding:10px;border:1px solid #cbd6cf;border-radius:8px;font:inherit;background:white}
+button{padding:10px 14px;border:0;border-radius:8px;background:var(--green);color:#fff;font-weight:600;cursor:pointer}
+button.secondary{background:#66736c}button.danger{background:#9b2c2c}button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.status{min-height:22px;margin-top:10px;color:var(--muted);white-space:pre-wrap}
+.preview{background:#f4f8f5;border:1px solid var(--line);border-radius:9px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line);font-size:13px}
+.scroll{overflow:auto}.hidden{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<a href="index.html">← Kembali ke Dashboard</a>
+<h1>🤖 AI Agent — Al-Amin</h1>
+<p class="muted">Panel tahap awal untuk membaca data dan menjalankan tindakan melalui backend yang ada. Setiap perubahan data harus ditinjau dan disetujui terlebih dahulu.</p>
+
+<section class="card">
+<h2>Status koneksi</h2>
+<div id="connectionStatus" class="status">Memeriksa sesi login…</div>
+<div class="actions"><button id="checkConnection" class="secondary" type="button">Periksa koneksi</button></div>
+</section>
+
+<section class="card">
+<h2>Baca data keuangan</h2>
+<div class="grid">
+<div class="field"><label for="year">Tahun ajaran</label><input id="year" value="2026/2027" placeholder="2026/2027"></div>
+<div class="field"><label for="unit">Unit</label><select id="unit"><option>RA</option><option>KB</option><option>TPQ</option><option>MDT</option><option>Pesantren</option><option>MTs</option><option>MA</option></select></div>
+<div class="field"><label for="readAction">Jenis data</label><select id="readAction"><option value="students">Daftar siswa (termasuk PIN sesuai akses admin)</option><option value="transactions">Transaksi</option><option value="spp_arrears">Rekap tunggakan SPP</option><option value="ppdb_recap">Rekap PPDB</option><option value="expenses">Pengeluaran</option></select></div>
+</div>
+<div class="actions"><button id="readButton" type="button">Baca data</button></div>
+<div id="readStatus" class="status"></div>
+<div class="scroll"><table id="resultTable"><tbody></tbody></table></div>
+</section>
+
+<section class="card">
+<h2>Siapkan tindakan</h2>
+<p class="muted">Form ini menyiapkan permintaan terlebih dahulu. Tidak ada data yang dikirim sebelum tombol persetujuan ditekan.</p>
+<div class="grid">
+<div class="field"><label for="writeAction">Tindakan</label><select id="writeAction"><option value="add_expense">Catat pengeluaran</option><option value="add_student">Tambah siswa</option></select></div>
+<div class="field"><label for="writeYear">Tahun ajaran</label><input id="writeYear" value="2026/2027"></div>
+<div class="field"><label for="writeUnit">Unit</label><select id="writeUnit"><option>RA</option><option>KB</option><option>TPQ</option><option>MDT</option><option>Pesantren</option><option>MTs</option><option>MA</option></select></div>
+</div>
+<div id="expenseFields" class="grid" style="margin-top:12px">
+<div class="field"><label for="expenseAmount">Nominal (Rp)</label><input id="expenseAmount" type="number" min="1000" step="1000" placeholder="Contoh: 150000"></div>
+<div class="field"><label for="expensePurpose">Keperluan</label><input id="expensePurpose" placeholder="Contoh: Pembelian alat tulis"></div>
+<div class="field"><label for="expenseNote">Catatan (opsional)</label><input id="expenseNote" placeholder="Keterangan"></div>
+</div>
+<div id="studentFields" class="grid hidden" style="margin-top:12px">
+<div class="field"><label for="studentName">Nama siswa</label><input id="studentName" placeholder="Nama lengkap siswa"></div>
+</div>
+<div class="actions"><button id="prepareButton" class="secondary" type="button">Tampilkan ringkasan sebelum menyimpan</button></div>
+<div id="preview" class="preview hidden" style="margin-top:12px"></div>
+<div class="actions"><button id="approveButton" class="danger hidden" type="button">Saya setuju — jalankan tindakan</button></div>
+<div id="writeStatus" class="status"></div>
+</section>
+</main>
+
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let pending=null;
+function getSession(){try{return JSON.parse(localStorage.getItem('supabase_session')||'null')}catch{return null}}
+function headers(){const s=getSession();if(!s?.access_token)throw Error('Sesi Supabase tidak ditemukan. Login Dashboard terlebih dahulu.');return {'content-type':'application/json','apikey':SUPABASE_KEY,'authorization':'Bearer '+s.access_token}}
+async function agent(action,payload={}){const r=await fetch(`${SUPABASE_URL}/functions/v1/ai-agent-api`,{method:'POST',headers:headers(),body:JSON.stringify({action,payload})});const d=await r.json().catch(()=>({error:'Respons backend bukan JSON'}));if(!r.ok)throw Error(d.error||'Permintaan gagal ('+r.status+').');return d}
+async function check(){try{const d=await agent('capabilities');$('connectionStatus').textContent='Terhubung. API: '+d.agent+' | Tahap: '+d.stage+' | Tindakan tulis perlu persetujuan: '+d.writes_require_explicit_approval;$('connectionStatus').style.color='green'}catch(e){$('connectionStatus').textContent='Belum terhubung: '+e.message;$('connectionStatus').style.color='#a12828'}}
+$('checkConnection').addEventListener('click',check);
+$('readButton').addEventListener('click',async()=>{try{$('readStatus').textContent='Mengambil data…';$('resultTable').querySelector('tbody').innerHTML='';const d=await agent($('readAction').value,{year:$('year').value.trim(),unit:$('unit').value});const rows=d.rows||[];if(!rows.length){$('readStatus').textContent='Berhasil. Tidak ada baris data pada konteks ini.';return}const keys=[...new Set(rows.flatMap(x=>Object.keys(x)))];$('resultTable').querySelector('tbody').innerHTML='<tr>'+keys.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr>'+rows.map(x=>'<tr>'+keys.map(k=>'<td>'+esc(typeof x[k]==='object'?JSON.stringify(x[k]):x[k])+'</td>').join('')+'</tr>').join('');$('readStatus').textContent='Berhasil membaca '+rows.length+' baris.'}catch(e){$('readStatus').textContent='Gagal: '+e.message}});
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
+function updateFields(){const student=$('writeAction').value==='add_student';$('studentFields').classList.toggle('hidden',!student);$('expenseFields').classList.toggle('hidden',student);pending=null;$('preview').classList.add('hidden');$('approveButton').classList.add('hidden')}
+$('writeAction').addEventListener('change',updateFields);
+$('prepareButton').addEventListener('click',()=>{try{const action=$('writeAction').value;let payload={year:$('writeYear').value.trim(),unit:$('writeUnit').value};if(!/^\d{4}\/\d{4}$/.test(payload.year))throw Error('Format tahun ajaran harus YYYY/YYYY.');if(action==='add_expense'){payload.amount=Number($('expenseAmount').value);payload.purpose=$('expensePurpose').value.trim();payload.note=$('expenseNote').value.trim();if(!Number.isFinite(payload.amount)||payload.amount<1000)throw Error('Nominal minimal Rp1.000.');if(!payload.purpose)throw Error('Keperluan wajib diisi.')}else{payload.student_name=$('studentName').value.trim();if(!payload.student_name)throw Error('Nama siswa wajib diisi.')}pending={action,payload};$('preview').textContent='TINDAKAN: '+(action==='add_expense'?'Catat pengeluaran':'Tambah siswa')+'\\nDATA YANG AKAN DIKIRIM:\\n'+JSON.stringify(payload,null,2)+'\\n\\nBelum disimpan. Periksa seluruh data di atas.';$('preview').classList.remove('hidden');$('approveButton').classList.remove('hidden');$('writeStatus').textContent='Ringkasan siap. Backend belum menerima permintaan perubahan.'}catch(e){$('writeStatus').textContent=e.message}});
+$('approveButton').addEventListener('click',async()=>{if(!pending)return;const req=pending;pending=null;$('approveButton').disabled=true;$('writeStatus').textContent='Mengirim permintaan yang telah disetujui…';try{const d=await agent(req.action,{...req.payload,approved:true});$('writeStatus').textContent=d.success?'Backend mengonfirmasi tindakan berhasil. Respons: '+JSON.stringify(d):'Backend merespons: '+JSON.stringify(d);$('approveButton').classList.add('hidden')}catch(e){$('writeStatus').textContent='Tidak berhasil dikonfirmasi: '+e.message}finally{$('approveButton').disabled=false}});
+check();
+</script>
+</body>
+</html>
